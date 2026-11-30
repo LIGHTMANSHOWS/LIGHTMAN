@@ -1,10 +1,10 @@
-import {resolveMediaUrl} from './web-platform.js?v=1.8.2-apertura';
+import {resolveMediaUrl} from './web-platform.js?v=review-keys-1';
 import {createShowRepository} from './show-library.js?v=1.8.2-apertura';
 import {routedTracks,buildSharedFrame} from './shared-output.js?v=1.8.2-apertura';
 import {mountReferenceVideo} from './reference-video.js?v=1.8.2-apertura';
 import {mountKeyframeEditor} from './keyframe-ui.js?v=1.8.2-apertura';
 import {mountTransitionEditor} from './transition-ui.js?v=1.8.2-apertura';
-import {demoProject,validateProject,activeCue,trackEnabled,laserFrame,timelineRows,cueList,newCue,clamp,SHAPE_NAMES,EFFECTS,SECTIONS,REFERENCE_SHAPES} from './engine.js?v=1.8.2-apertura';
+import {demoProject,validateProject,activeCue,trackEnabled,laserFrame,timelineRows,cueList,newCue,clamp,SHAPE_NAMES,EFFECTS,SECTIONS,REFERENCE_SHAPES} from './engine.js?v=review-keys-1';
 import {insertLaserReference} from './laser-reference.js?v=1.8.2-apertura';
 import {createScene} from './scene.js?v=1.8.2-apertura';
 import {mountCostumeReference} from './costume-reference.js?v=1.8.2-apertura';
@@ -22,6 +22,7 @@ let keyframeEditor=null,transitionEditor=null,timelineEditor=null,future=[],play
 let waveDuration=180,audioGeneration=0,audioRequest=null,musicAnalysis=null;
 let inspectorKey=null,storageGeneration=0,referenceVideo=null,laserLayersExpanded=false;
 let playbackSpeed=Number(localStorage.getItem('lightman-review-speed'))||1;
+let frameReview=null;
 let catalog=[],activeShowId='',switchingShow=false,outputEpoch=0,showViews=new Map(),suiteSettings=null;
 const clientId=crypto.randomUUID();
 let showRepository=null,sharedStatusTimer=null,hardwareReady=false,outputWorker=null;
@@ -91,7 +92,7 @@ function currentSelection(){if(!selected)return null;const row=timelineRows(proj
 function select(row,id){if(playbackRange?.preview&&id!==playbackRange.cueId)stop();selectedRow=row;selected=id?{row,id}:null;if(id)timelineEditor?.clearMarker();renderInspector();document.querySelectorAll('.clip').forEach(c=>c.classList.toggle('selected',c.dataset.cue===id));document.querySelectorAll('.track-label').forEach(e=>e.classList.toggle('selected',e.dataset.row===row));}
 function seek(t){if(playbackRange?.preview&&(t<playbackRange.start||t>=playbackRange.end))clearTransitionPreview();time=clamp(t,0,project.duration);anchorTime=time;anchor=performance.now();if(audio&&audioReady){audio.currentTime=clamp(time-(project.audio?.offset||0),0,audio.duration||project.duration);if(playing)audio.play().catch(()=>{});}led?.reset();updateTime();}
 async function setPlaying(value){
-  if(value)await cancelProjectionTest();
+  if(value){frameReview=null;await cancelProjectionTest();}
   playing=value;anchorTime=time;anchor=performance.now();$('play').textContent=value?'Ⅱ Pausar':'▶ Reproducir';updateMode();
   if(audio){if(value){if(audioReady)audio.currentTime=clamp(time-(project.audio?.offset||0),0,audio.duration||project.duration);try{await audio.play();}catch(e){toast('Pulsa Reproducir para autorizar el audio.');}}else audio.pause();}
 }
@@ -102,7 +103,30 @@ async function startEditorPreview(range){
   if(audio){audio.playbackRate=range.rate;audio.preservesPitch=true;}
   seek(range.start);transitionEditor?.status();keyframeEditor?.status();await setPlaying(true);
 }
-async function stop(){await cancelProjectionTest();await setPlaying(false);clearTransitionPreview();seek(time);updateMode();}
+async function stop(){frameReview=null;await cancelProjectionTest();await setPlaying(false);clearTransitionPreview();seek(time);updateMode();}
+function handleReviewKey(event){
+  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||switchingShow||applyingRemote||outputs||projectionTestActive)return false;
+  if(/^[1-9]$/.test(event.key)){
+    const key=Number(event.key),point=project.reviewPoints?.[key-1];
+    if(!point)return false;
+    event.preventDefault();
+    if(event.repeat)return true;
+    clearTransitionPreview();
+    const previewAt=Math.max(0,point.start-2);
+    seek(previewAt);void setPlaying(true);
+    toast(key+' · '+point.name+' · '+seconds(previewAt));
+    return true;
+  }
+  if(event.code!=='KeyQ'&&event.code!=='KeyE')return false;
+  event.preventDefault();
+  if(event.repeat)return true;
+  const fps=Number($('referenceVideo').dataset.fps)||30;
+  const direction=event.code==='KeyQ'?-1:1;
+  void setPlaying(false);clearTransitionPreview();
+  seek(time+direction/fps);
+  frameReview={code:event.code,direction,fps,origin:time,holdAt:performance.now()+220,frames:0};
+  return true;
+}
 async function emergencyStop(){
   projectionTestActive=false;projectionEditor?.setActive(false);
   outputWorker?.postMessage({type:'stop'});
@@ -402,7 +426,8 @@ async function applyRemote(entry,backupLocal=false){
     seek(entry.command?.view?.seek??Math.min(oldTime,project.duration));renderTimeline();renderInspector();
     pendingRemote=null;$('remoteChanges').hidden=true;$('saveStatus').textContent='Cambios por comandos aplicados';
     if(entry.command&&showRepository.revision(sid)===entry.command.revision){handledCommands.add(entry.command.id);await api('commands/ack',{id:entry.command.id,revision:entry.command.revision,state:'applied'});}
-    toast('Edición por comandos aplicada · reproducción pausada');
+    const review=entry.command?.results?.findLast(item=>item.op==='review.add');
+    toast(review?'Pulsa '+review.key+' para ver el cambio.':'Edición por comandos aplicada · reproducción pausada');
   }catch(error){toast(error.message);}
   finally{applyingRemote=false;document.querySelector('main').inert=false;document.querySelector('.show-library').inert=false;}
 }
@@ -426,7 +451,7 @@ async function pollRemoteChanges(){
 
 function bind(){
   costumeReference=mountCostumeReference(()=>project);
-  window.addEventListener('pointerdown',()=>editGesture=true,true);
+  window.addEventListener('pointerdown',()=>{frameReview=null;editGesture=true;},true);
   window.addEventListener('pointerup',()=>editGesture=false,true);window.addEventListener('pointercancel',()=>editGesture=false,true);
   $('properties').onsubmit=e=>{e.preventDefault();commitFocusedField();};
   $('properties').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input:not([type=checkbox]):not([type=color])')){e.preventDefault();commitFocusedField();}});
@@ -536,6 +561,9 @@ function bind(){
   remoteButton.title='Respalda tu edición local y carga los cambios recibidos por comandos';remoteButton.onclick=()=>{if(pendingRemote)applyRemote(pendingRemote,true);};document.querySelector('.suite-controls').prepend(remoteButton);
   $('trackRows').addEventListener('click',e=>{if(e.target.closest('.clip')&&matchMedia('(max-width:900px)').matches)document.body.classList.add('inspector-open');});
   $('help').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();
+  const reviewHelp=document.createElement('p');
+  reviewHelp.textContent='Revisión: 1–9 reproduce un cambio desde dos segundos antes. Q retrocede y E avanza un fotograma. Mantén pulsado para desplazarte a 0,25×. Espacio reproduce o pausa.';
+  $('closeHelp').before(reviewHelp);
   $('shot').onclick=()=>scene.renderer.domElement.toBlob(b=>download(b,'LASERMAN-escenario.png'));
   $('export').onclick=()=>$('exportDialog').showModal();$('closeExport').onclick=()=>$('exportDialog').close();$('downloadProject').onclick=downloadProject;
   $('buildExport').onclick=async()=>{
@@ -548,18 +576,29 @@ function bind(){
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){window.dispatchEvent(new Event('laserman-cancel-gesture'));emergencyStop();timelineEditor.clearMarker();return;}
     const focused=document.activeElement;
-    if(focused?.matches('textarea,select,input:not([type=checkbox]):not([type=range])')||document.querySelector('dialog[open]'))return;
+    if(focused?.isContentEditable||focused?.matches('textarea,select,input:not([type=checkbox]):not([type=range])')||document.querySelector('dialog[open]'))return;
     if(e.code==='Space'&&focused?.matches('input[type=checkbox],input[type=range]'))return;
+    if(handleReviewKey(e))return;
     if(timelineEditor.key(e))return;
     if(e.code==='KeyK'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();keyframeEditor.addAtHead();}else if(e.code==='Space'){e.preventDefault();setPlaying(!playing);}else if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();$('save').click();}else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('undo').click();}else if(e.key==='Delete')$('remove').click();
   });
-  function leave(){projectionTestActive=false;projectionEditor?.setActive(false);outputWorker?.postMessage({type:'stop'});if(outputs){navigator.sendBeacon('/api/outputs/release',new Blob([JSON.stringify({clientId})],{type:'application/json'}));outputs=false;updateMode();}}
+  window.addEventListener('keyup',e=>{if(frameReview?.code===e.code)frameReview=null;});
+  window.addEventListener('blur',()=>{frameReview=null;});
+  function leave(){frameReview=null;projectionTestActive=false;projectionEditor?.setActive(false);outputWorker?.postMessage({type:'stop'});if(outputs){navigator.sendBeacon('/api/outputs/release',new Blob([JSON.stringify({clientId})],{type:'application/json'}));outputs=false;updateMode();}}
   window.addEventListener('pagehide',leave);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){leave();setPlaying(false);}});
 
 }
 
 function animate(now){
+  if(frameReview&&now>=frameReview.holdAt){
+    const frames=Math.floor((now-frameReview.holdAt)/1000*frameReview.fps*.25);
+    if(frames!==frameReview.frames){
+      frameReview.frames=frames;
+      seek(frameReview.origin+frameReview.direction*frames/frameReview.fps);
+      if(time===0||time===project.duration)frameReview=null;
+    }
+  }
   if(playing){
     time=audio?audio.currentTime+(project.audio?.offset||0):anchorTime+(now-anchor)/1000*playbackSpeed;
     const end=playbackRange?.end??project.duration;

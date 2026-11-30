@@ -1,5 +1,5 @@
 // Structured editing operations. No executable expressions or hardware commands.
-import {validateProject,newCue,SHAPE_NAMES} from './engine.js?v=1.8.2-apertura';
+import {validateProject,newCue,SHAPE_NAMES} from './engine.js?v=review-keys-1';
 import {CHANNELS,newKey} from './keyframes.js?v=1.8.2-apertura';
 import {replaceWindow} from './timeline-model.js?v=1.8.2-apertura';
 const uid=()=>crypto.randomUUID();
@@ -85,6 +85,13 @@ export function applyCommands(source,commands){
         const i=project.markers.findIndex(m=>m.id===command.markerId);if(i<0)throw Error('Marcador no encontrado.');
         project.markers.splice(i,1);result={...result,markerId:command.markerId};break;
       }
+      case 'review.add':{
+        const {start,name}=command;
+        if(!Number.isFinite(start)||start<0||start>project.duration||typeof name!=='string'||!name.trim()||name.length>100)throw Error('Indica el inicio y el nombre del cambio.');
+        if(!project.reviewPoints||project.reviewPoints.length===9)project.reviewPoints=[];
+        project.reviewPoints.push({start,name:name.trim()});
+        result={...result,key:project.reviewPoints.length,previewAt:Math.max(0,start-2)};break;
+      }
       case 'project.update':{
         Object.assign(project,fields(command.values,new Set(['name','bpm','duration','effectSpace','laserScale'])));break;
       }
@@ -97,6 +104,7 @@ export function applyCommands(source,commands){
         });
         for(const t of project.tracks){t.cues=trim(t.cues);if(t.type==='suit')for(const side of ['left','right'])t.hands[side]=trim(t.hands[side]);}
         project.markers=(project.markers||[]).filter(m=>m.start<end&&(m.end==null||end-m.start>=.025)).map(m=>m.end==null?m:{...m,end:Math.min(m.end,end)});
+        if(project.reviewPoints)project.reviewPoints=project.reviewPoints.filter(point=>point.start<end);
         if(project.sections)project.sections=project.sections.filter(s=>s.time<=end);
         if(project.choreography)project.choreography.sections=project.choreography.sections.filter(s=>s.start<end).map(s=>({...s,end:Math.min(s.end,end)}));
         if(project.sequenceParts)project.sequenceParts=project.sequenceParts.filter(p=>p.start<end).map(p=>({...p,end:Math.min(p.end,end),context:{...p.context,
@@ -110,4 +118,4 @@ export function applyCommands(source,commands){
   }
   return {project:validateProject(project),results};
 }
-export const COMMAND_SCHEMA={version:1,operations:['cue.add','cue.replace','cue.update','cue.remove','cue.move','cue.copy','curve.set','curve.remove','track.update','marker.add','marker.remove','project.update','project.trim'],shapes:SHAPE_NAMES,channels:Object.keys(CHANNELS),cueFields:[...cueFields]};
+export const COMMAND_SCHEMA={version:1,operations:['cue.add','cue.replace','cue.update','cue.remove','cue.move','cue.copy','curve.set','curve.remove','track.update','marker.add','marker.remove','review.add','project.update','project.trim'],shapes:SHAPE_NAMES,channels:Object.keys(CHANNELS),cueFields:[...cueFields]};

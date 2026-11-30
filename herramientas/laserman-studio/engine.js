@@ -59,6 +59,7 @@ export function validateProject(p){
   if(p?.projection!==undefined)validateProjection(p.projection);
   if(!p||p.format!=='lightman-laserman'||p.version!==1||!Array.isArray(p.tracks)||p.tracks.length!==6)throw Error('Proyecto LASERMAN no válido.');
   if(typeof p.name!=='string'||p.name.length>100||!finite(p.duration,1,1200)||!finite(p.bpm,40,240))throw Error('Duración, nombre o BPM no válidos.');
+  if(p.reviewPoints!==undefined&&(!Array.isArray(p.reviewPoints)||p.reviewPoints.length>9||p.reviewPoints.some(point=>!point||!finite(point.start,0,p.duration)||typeof point.name!=='string'||!point.name.trim()||point.name.length>100)))throw Error('Atajos de revisión no válidos.');
   if(p.audio&&(!/^assets\/[a-zA-Z0-9_.-]+$/.test(p.audio.url)||typeof p.audio.name!=='string'||p.audio.name.length>200||!finite(p.audio.offset??0,-1200,1200)))throw Error('Referencia de audio no válida.');
   if(p.audio?.volume!==undefined&&!finite(p.audio.volume,0,1))throw Error('Volumen de audio no válido.');
   if(p.analysis?.url!==undefined&&!/^assets\/[a-zA-Z0-9_.-]+\.json$/.test(p.analysis.url))throw Error('Referencia de análisis no válida.');

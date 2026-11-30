@@ -1,6 +1,6 @@
 import {validateProject} from './engine.js?v=1.8.2-apertura';
 import {validateProjection} from './projection.js?v=1.8.2-apertura';
-import {applyCommands,COMMAND_SCHEMA} from './commands.js?v=1.8.2-apertura';
+import {applyCommands,COMMAND_SCHEMA} from './commands.js?v=review-keys-1';
 import {zipFiles,unzipFiles} from './web-zip.js?v=1.8.2-apertura';
 
 const originalFetch=globalThis.fetch.bind(globalThis),base=new URL('./',import.meta.url),mediaUrls=new Map(),jobs=new Map(),queues=new Map();
@@ -98,6 +98,8 @@ async function route(request,url){
   if(path==='commands')return serial(body.showId,async()=>{
     const current=await state(body.showId);if(current.revision!==body.baseRevision)throw conflict();
     const result=applyCommands(current.project,body.commands),view={};
+    const review=result.results.findLast(item=>item.op==='review.add');
+    if(review)view.seek=review.previewAt;
     if(body.previewAt!==undefined){if(!Number.isFinite(body.previewAt)||body.previewAt<0||body.previewAt>result.project.duration)throw Error('Tiempo de vista previa no válido.');view.seek=body.previewAt;}
     if(body.focusCueId)view.cueId=body.focusCueId==='$last'?result.results.findLast(r=>r.cueId)?.cueId:body.focusCueId;
     if(body.dryRun)return json({ok:true,dryRun:true,revision:current.revision,results:result.results});
