@@ -6,12 +6,14 @@ import {validateProject} from './engine.js?v=1.8.2-apertura';
 // This presentation never imports the editor, device transport or saved projects.
 const video=document.getElementById('referenceVideo');
 const status=document.getElementById('status');
+const version=new URLSearchParams(location.search).get('version');
+const media=version==='ensayo-1'?'smi-ensayo-1':'smi-visor-20261130';
 let failed=false;
 const fail=message=>{failed=true;status.hidden=false;status.textContent=message;};
 try{
   const read=async url=>{const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw Error('No se pudo cargar '+url);return r.json();};
   const [saved,fixture]=await Promise.all([
-    read('assets/smi-visor-20261130.json'),
+    read(`assets/${media}.json`),
     read('assets/jacket-patch.json')
   ]);
   const project=validateProject(saved),scene=createScene(document.getElementById('stage'),fixture);
@@ -31,7 +33,7 @@ try{
     else if(scene.urban.error)fail('No se pudo cargar el 3D. Recarga para volver a intentarlo.');
     if(video.currentTime>=project.duration&&!video.paused){video.pause();video.currentTime=project.duration;}
   }
-  video.src='assets/smi-visor-20261130.mp4';
+  video.src=`assets/${media}.mp4`;
   video.volume=project.audio?.volume??1;
   video.addEventListener('error',()=>fail('No se pudo cargar el video. Recarga para volver a intentarlo.'));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)video.pause();});
