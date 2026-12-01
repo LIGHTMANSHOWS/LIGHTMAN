@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1018">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Ensayo SMI de LIGHTMAN con dos artistas, simulación 3D y video de referencia sincronizado.">
+  <title>SMI · Ensayo LIGHTMAN</title>
+  <link rel="stylesheet" href="smi-ensayo-runtime/viewer.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>SMI <span>· Ensayo LIGHTMAN</span></h1>
+      <button id="view" type="button" disabled>Vista cenital</button>
+    </header>
+    <div class="screens">
+      <section aria-labelledby="title3d">
+        <h2 id="title3d">Simulación 3D <a href="docs/urban-procedencia.md" aria-label="Créditos del modelo" target="_blank" rel="noopener">ⓘ</a></h2>
+        <canvas id="stage" aria-label="Escenario 3D SMI"></canvas>
+      </section>
+      <section aria-labelledby="titleVideo">
+        <h2 id="titleVideo">Video de referencia</h2>
+        <video id="referenceVideo" src="assets/smi-visor-20261130.mp4" playsinline preload="metadata" aria-label="Video de referencia de SMI"></video>
+      </section>
+    </div>
+    <section class="transport" aria-label="Reproducción">
+      <label class="clock" for="timeline">Línea de tiempo <output id="time">0:00</output></label>
+      <input id="timeline" type="range" value="0" min="0" max="0" step="0.01" disabled>
+      <div class="row">
+        <button id="play" type="button" disabled>▶ Reproducir</button>
+        <select id="block" aria-label="Ir a un bloque" disabled><option value="">Ir a un bloque</option></select>
+        <output id="status" role="status">Cargando el show…</output>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="smi-ensayo-runtime/viewer.js"></script>
+</body>
+</html>
