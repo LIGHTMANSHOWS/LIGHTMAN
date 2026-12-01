@@ -1,5 +1,5 @@
-import {scaleProjection,validateProjection} from './projection.js?v=escala';
-import {validatePerformerSpace} from './performer-space.js';
+import {scaleProjection,validateProjection} from './projection.js?v=smi-40d039b726';
+import {validatePerformerSpace} from './performer-space.js?v=smi-40d039b726';
 const finite=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 
 export function validateSequence(project){

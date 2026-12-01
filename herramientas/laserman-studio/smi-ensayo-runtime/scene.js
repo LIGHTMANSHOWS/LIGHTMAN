@@ -1,14 +1,14 @@
 import * as THREE from '../vendor/three.module.js';
 import {OrbitControls} from '../vendor/addons/controls/OrbitControls.js';
-import {activeCue,trackEnabled} from './engine.js';
-import {sequenceProjectAt,allowedColor} from './sequence-context.js?v=encuadre-thriller';
-import {sampleFrame} from './laser.js';
-import {createLaserStroke,updateLaserStroke,createLaserHaze,updateLaserHaze} from './laser-visual.js';
-import {rigPerformer,posePerformer} from './performer.js';
+import {activeCue,trackEnabled} from './engine.js?v=smi-40d039b726';
+import {sequenceProjectAt,allowedColor} from './sequence-context.js?v=smi-40d039b726';
+import {sampleFrame} from './laser.js?v=smi-40d039b726';
+import {createLaserStroke,updateLaserStroke,createLaserHaze,updateLaserHaze} from './laser-visual.js?v=smi-40d039b726';
+import {rigPerformer,posePerformer} from './performer.js?v=smi-40d039b726';
 
-import {jacketPixels} from './jacket.js';
-import {performerLayout} from './performer-layout.js?v=centro-smi';
-import {createUrbanLayer} from './urban-performer.js';
+import {jacketPixels} from './jacket.js?v=smi-40d039b726';
+import {performerLayout} from './performer-layout.js?v=smi-40d039b726';
+import {createUrbanLayer} from './urban-performer.js?v=smi-40d039b726';
 
 export function createScene(canvas,fixture){
   const scene=new THREE.Scene();scene.background=new THREE.Color('#080b12');scene.fog=new THREE.Fog('#080b12',13,32);
@@ -17,6 +17,23 @@ export function createScene(canvas,fixture){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
   const controls=new OrbitControls(camera,canvas);controls.target.set(0,1.9,0);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=24;controls.maxPolarAngle=Math.PI*.49;
   const framingCenter=new THREE.Vector3(),nextCenter=new THREE.Vector3(),cameraShift=new THREE.Vector3();
+  let previewBounds=null,fitPending=false,boundsKey='';
+  function fitPreview(){
+    if(!previewBounds)return;
+    const direction=camera.position.clone().sub(controls.target).normalize();
+    const right=new THREE.Vector3().crossVectors(camera.up,direction).normalize();
+    const up=new THREE.Vector3().crossVectors(direction,right).normalize();
+    const target=new THREE.Vector3(...previewBounds.min).add(new THREE.Vector3(...previewBounds.max)).multiplyScalar(.5);
+    const tangent=Math.tan(camera.fov*Math.PI/360),horizontal=tangent*Math.max(.1,camera.aspect);
+    let distance=3;
+    for(const x of [previewBounds.min[0],previewBounds.max[0]])for(const y of [previewBounds.min[1],previewBounds.max[1]])for(const z of [previewBounds.min[2],previewBounds.max[2]]){
+      const p=new THREE.Vector3(x,y,z).sub(target);
+      distance=Math.max(distance,p.dot(direction)+Math.max(Math.abs(p.dot(right))/horizontal,Math.abs(p.dot(up))/tangent)*1.08);
+    }
+    controls.target.copy(target);camera.position.copy(target).addScaledVector(direction,distance);
+    controls.maxDistance=Math.max(24,distance*2);scene.fog.near=distance+8;scene.fog.far=distance+32;
+    camera.far=Math.max(70,distance+40);camera.updateProjectionMatrix();fitPending=false;
+  }
   const projectionGuides=Array.from({length:2},()=>{
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(12),3));
@@ -105,7 +122,7 @@ export function createScene(canvas,fixture){
     const simulationChanged=time!==lastTime||revision!==lastRevision;
     if(simulationChanged){
     lastTime=time;lastRevision=revision;stats.simulationUpdates++;
-    const previewZoom=project.sequencePartId?(project.previewZoom??1):1;
+    const previewZoom=composition.suiteShowId==='smi-completo-fb3'?1:project.sequencePartId?(project.previewZoom??1):1;
     if(camera.zoom!==previewZoom){
       camera.zoom=previewZoom;
       camera.updateProjectionMatrix();
@@ -114,7 +131,10 @@ export function createScene(canvas,fixture){
     if(cinematic!==(['arius','reference'].includes(project.performerStyle))){cinematic=['arius','reference'].includes(project.performerStyle);view('perspective');}
     cloth.color.set(['arius','reference'].includes(project.performerStyle)?'#5974b8':'#10131b');
     const suitTracks=project.tracks.filter(t=>t.type==='suit'),laserTracks=project.tracks.filter(t=>t.type==='laser');
-    const formation=performerLayout(project,time,composition),isUrban=project.performerCostume==='urban';rig.visible=true;
+    const formation=performerLayout(project,time,composition,revision),isUrban=project.performerCostume==='urban';rig.visible=true;
+    previewBounds=formation.previewBounds??null;
+    const nextBoundsKey=JSON.stringify(previewBounds);
+    if(nextBoundsKey!==boundsKey){boundsKey=nextBoundsKey;fitPending=!!previewBounds;}
     nextCenter.set(0,0,0);
     projectionGuides.forEach((guide,i)=>{
       guide.visible=!!formation.projectionCorners;
@@ -137,6 +157,7 @@ export function createScene(canvas,fixture){
     urban.groups.forEach((group,i)=>group.visible=isUrban&&urban.ready&&i<formation.positions.length);
     canvas.setAttribute('aria-label',`Escenario 3D con ${formation.positions.length} artistas${isUrban?' Urban':''}`);
     floor.scale.x=Math.max(project.stage.width,8.2)/10;roundFloor.scale.x=1.8;
+    if(previewBounds){floor.scale.x=Math.max(project.stage.width,previewBounds.max[0]-previewBounds.min[0]+.5)/10;floor.scale.z=Math.max(project.stage.depth,previewBounds.max[2]-previewBounds.min[2]+.5)/6;}
     performerGuides.visible=!!project.effectSpace;
     if(project.effectSpace){const actor=suitTracks.find(t=>t.id===project.effectSpace.actorTrackId),distance=project.effectSpace.l1Distance;performerGuides.position.set(actor.position[0],.008,actor.position[2]);frontGuide.position.z=distance;frontGuide.scale.x=distance;frontLabel.position.set(0,.08,distance+.13);}
     actors.forEach((a,i)=>{
@@ -185,12 +206,14 @@ export function createScene(canvas,fixture){
     const w=canvas.clientWidth,h=canvas.clientHeight,resized=w!==width||h!==height;
     if(resized){
       width=w;height=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+      fitPending=!!previewBounds;
       for(const l of lasers)for(const stroke of [l.beam,l.path])stroke.material.uniforms.viewport.value.set(w,h);
       for(const a of actors)for(const stroke of a.hands)stroke.material.uniforms.viewport.value.set(w,h);
     }
+    if(fitPending)fitPreview();
     const moved=controls.update();
     if(simulationChanged||resized||moved||needsRender){renderer.render(scene,camera);stats.renders++;needsRender=false;}
   }
-  function view(name){const views=cinematic?{front:[0,3,11],perspective:[6.8,4.2,10],jackets:[0,1.8,6.6],top:[0,13,.01],side:[11,4,0]}:{front:[0,2.3,7.3],perspective:[4.8,3.5,7.3],jackets:[0,1.4,5.4],top:[0,11,.01],side:[9,3,0]};camera.position.set(...views[name]).add(framingCenter);controls.target.set(0,name==='jackets'?1:cinematic?2.4:1.9,0).add(framingCenter);controls.update();needsRender=true;}
+  function view(name){const views=cinematic?{front:[0,3,11],perspective:[6.8,4.2,10],jackets:[0,1.8,6.6],top:[0,13,.01],side:[11,4,0]}:{front:[0,2.3,7.3],perspective:[4.8,3.5,7.3],jackets:[0,1.4,5.4],top:[0,11,.01],side:[9,3,0]};camera.position.set(...views[name]).add(framingCenter);controls.target.set(0,name==='jackets'?1:cinematic?2.4:1.9,0).add(framingCenter);fitPending=!!previewBounds;controls.update();needsRender=true;}
   return {points,update,view,renderer,actors,lasers,scene,stats,urban};
 }

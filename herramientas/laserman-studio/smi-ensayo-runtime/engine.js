@@ -1,11 +1,11 @@
-import {effectTime,recordedMotionAt,placeRecordedFrame,validateRecordedMotion} from './timed-motion.js';
-import {animatedCue,animationClock,motionTime,validateAnimation} from './keyframes.js';
-import {TRANSITION_TYPES,TRANSITION_CURVES,transitionState,blendLaserFrames} from './transitions.js';
-import {validateProject as validateLaserProject} from './laser.js';
-import {validateProjection} from './projection.js';
-import {validatePerformerSpace,validateEffectAnchor,anchorDrawing} from './performer-space.js';
-import {sequenceProjectAt,sequenceMix,sequencePartProject,validateSequence,colorFrame} from './sequence-context.js';
-import {qualityCue,validateLaserQuality} from './laser-quality.js';
+import {effectTime,recordedMotionAt,placeRecordedFrame,validateRecordedMotion} from './timed-motion.js?v=smi-40d039b726';
+import {animatedCue,animationClock,motionTime,validateAnimation} from './keyframes.js?v=smi-40d039b726';
+import {TRANSITION_TYPES,TRANSITION_CURVES,transitionState,blendLaserFrames} from './transitions.js?v=smi-40d039b726';
+import {validateProject as validateLaserProject} from './laser.js?v=smi-40d039b726';
+import {validateProjection} from './projection.js?v=smi-40d039b726';
+import {validatePerformerSpace,validateEffectAnchor,anchorDrawing} from './performer-space.js?v=smi-40d039b726';
+import {sequenceProjectAt,sequenceMix,sequencePartProject,validateSequence,colorFrame} from './sequence-context.js?v=smi-40d039b726';
+import {qualityCue,validateLaserQuality} from './laser-quality.js?v=smi-40d039b726';
 export const BPM=128;
 export const BEAT=60/BPM;
 export const DURATION=180;
@@ -90,6 +90,8 @@ export function validateProject(p){
         if(c.beamCount!==undefined&&(!Number.isInteger(c.beamCount)||!finite(c.beamCount,3,32)))throw Error('Cantidad de haces no válida.');
         if(c.polygonSides!==undefined&&(!Number.isInteger(c.polygonSides)||!finite(c.polygonSides,3,32)))throw Error('El polígono debe tener entre 3 y 32 lados.');
         if(c.projectionHeight!==undefined&&!finite(c.projectionHeight,0,12))throw Error('Altura de figura no válida.');
+        if(c.projectionScale!==undefined&&!finite(c.projectionScale,.5,3))throw Error('Escala de encuadre del efecto no válida.');
+        if(c.allowCyan!==undefined&&(typeof c.allowCyan!=='boolean'||(c.allowCyan&&c.shape!=='custom')))throw Error('Acento celeste no válido.');
         if(c.previewOrigin!==undefined&&!['projector','left-hand','right-hand'].includes(c.previewOrigin))throw Error('Origen visual no válido.');
         if(c.previewRays!==undefined&&typeof c.previewRays!=='boolean')throw Error('Visibilidad de haces no válida.');
         if(c.motionEnabled!==undefined&&typeof c.motionEnabled!=='boolean')throw Error('Estado de movimiento no válido.');
@@ -255,11 +257,22 @@ export function laserFrame(track,time,height=4,bpm=128,project=null){
   if(project?.sequenceParts){project=sequenceProjectAt(project,time);track={...project.tracks.find(t=>t.id===track.id),cues:track.cues.filter(c=>!c.sequenceId||c.sequenceId===project.sequencePartId)};height=project.stage.rigHeight;bpm=project.bpm;}
   const cue=activeCue(track.cues,time);if(!cue)return {paths:[]};
   const frame=evaluateLaserCue(track,cue,time,height,bpm,0,project);
-  if(!project?.laserScale||project.laserScale===1||project.effectSpace)return colorFrame(frame,project?.colorPolicy);
+  // A deliberately authored cyan accent is local to this custom cue. Other
+  // hues, tracks and the rest of the sequence keep the project palette.
+  const applyPalette=drawing=>{
+    const result=colorFrame(drawing,project?.colorPolicy);
+    if(cue.allowCyan===true&&cue.shape==='custom'&&project?.colorPolicy?.mode==='green-white')
+      result.paths=result.paths.map((path,i)=>{
+        const original=drawing.paths[i].color,[r,g,b]=[1,3,5].map(k=>parseInt(original.slice(k,k+2),16));
+        return b>=g&&g>=r?{...path,color:original}:path;
+      });
+    return result;
+  };
+  if(!project?.laserScale||project.laserScale===1||project.effectSpace)return applyPalette(frame);
   const maximum=Math.max(0,...frame.paths.flatMap(path=>path.points.flatMap(p=>p.map(Math.abs))));
   const scale=Math.min(project.laserScale,maximum>0?.98/maximum:project.laserScale);
   const result={paths:frame.paths.map(path=>({...path,points:path.points.map(p=>p.map(v=>v*scale))}))};
-  Object.defineProperty(result,'placement',{value:frame.placement,configurable:true});return colorFrame(result,project?.colorPolicy);
+  Object.defineProperty(result,'placement',{value:frame.placement,configurable:true});return applyPalette(result);
 }
 function evaluateLaserCue(track,cue,time,height,bpm,depth,project){
   const corrected=qualityCue(cue,project?.laserQuality);

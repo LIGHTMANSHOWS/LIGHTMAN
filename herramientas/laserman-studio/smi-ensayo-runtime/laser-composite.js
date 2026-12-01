@@ -1,12 +1,16 @@
-import {laserFrame,trackEnabled} from './engine.js';
-import {sequenceProjectAt,sequenceMix,sequencePartProject} from './sequence-context.js?v=encuadre-thriller';
-import {blendLaserFrames} from './transitions.js';
-import {projectDrawing} from './projection.js?v=escala';
+import {activeCue,laserFrame,trackEnabled} from './engine.js?v=smi-40d039b726';
+import {sequenceProjectAt,sequenceMix,sequencePartProject} from './sequence-context.js?v=smi-40d039b726';
+import {blendLaserFrames} from './transitions.js?v=smi-40d039b726';
+import {projectDrawing,scaleProjection} from './projection.js?v=smi-40d039b726';
 
 export function compositeProjectedLaserFrame(project,time,targetId,prepare=frame=>frame){
-  const mapped=source=>projectDrawing(prepare(compositeLaserFrame(source,time,targetId)),sequenceProjectAt(source,time).projection);
+  const mapped=source=>{
+    const drawing=prepare(compositeLaserFrame(source,time,targetId)),projection=sequenceProjectAt(source,time).projection;
+    if(!drawing.paths.some(path=>path.projectionScale!==undefined))return projectDrawing(drawing,projection);
+    return {paths:drawing.paths.flatMap(path=>projectDrawing({paths:[path]},scaleProjection(projection,path.projectionScale??1)).paths)};
+  };
   const mix=sequenceMix(project,time);
-  if(!mix||!(mix.from.context.projectionScale||mix.to.context.projectionScale))return mapped(project);
+  if(!mix||!(mix.from.context.projectionScale||mix.to.context.projectionScale||project.tracks.some(track=>activeCue(track.cues,time)?.projectionScale)))return mapped(project);
   return blendLaserFrames(mapped(sequencePartProject(project,mix.from)),mapped(sequencePartProject(project,mix.to)),mix.amount,'fade');
 }
 
@@ -20,8 +24,9 @@ export function compositeLaserFrame(project,time,targetId){
   const spread=project.stage.rigHeight*.53,paths=[];
   for(const track of project.tracks.filter(t=>t.type==='laser'&&trackEnabled(project,t))){
     const frame=laserFrame(track,time,project.stage.rigHeight,project.bpm,project);
+    const scale=activeCue(track.cues,time)?.projectionScale;
     const offset=[(track.position[0]-target.position[0])/spread,(track.position[2]-target.position[2])/spread];
-    for(const path of frame.paths)paths.push({...path,points:path.points.map(p=>p.map((v,i)=>v+offset[i]))});
+    for(const path of frame.paths)paths.push({...path,...(scale!==undefined?{projectionScale:scale}:{}),points:path.points.map(p=>p.map((v,i)=>v+offset[i]))});
   }
   // A single DAC receives every layer. Fit uniformly if projectors in an older
   // reconstruction used different scene positions; never cut polygon corners.

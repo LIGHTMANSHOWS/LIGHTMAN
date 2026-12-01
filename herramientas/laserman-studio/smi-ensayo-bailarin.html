@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Ensayo SMI de LIGHTMAN con dos artistas, simulación 3D y video de referencia sincronizado.">
   <title>SMI · Ensayo LIGHTMAN</title>
-  <link rel="stylesheet" href="smi-ensayo-runtime/viewer.css">
+  <link rel="stylesheet" href="smi-ensayo-runtime/viewer.css?v=smi-40d039b726">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
@@ -23,7 +23,7 @@
       </section>
       <section aria-labelledby="titleVideo">
         <h2 id="titleVideo">Video de referencia</h2>
-        <video id="referenceVideo" src="assets/smi-visor-20261130.mp4" playsinline preload="metadata" aria-label="Video de referencia de SMI"></video>
+        <video id="referenceVideo" src="assets/smi-visor-20261130.mp4" muted playsinline preload="metadata" aria-label="Video de referencia de SMI"></video>
       </section>
     </div>
     <section class="transport" aria-label="Reproducción">
@@ -36,6 +36,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="smi-ensayo-runtime/viewer.js"></script>
+  <audio id="showAudio" src="assets/smi-completo-audio-cierre-final-20261201.m4a" preload="metadata"></audio>
+  <script type="module" src="smi-ensayo-runtime/viewer.js?v=smi-40d039b726"></script>
 </body>
 </html>

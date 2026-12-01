@@ -1,8 +1,8 @@
 import * as core from '../vendor/ldp-core.js';
-import {activeCue,trackEnabled,sourceTime} from './engine.js';
-import {transitionState} from './transitions.js';
-import {animatedCue,animationClock} from './keyframes.js';
-import {sequenceProjectAt,sequenceMix,sequencePartProject,colorPixels} from './sequence-context.js';
+import {activeCue,trackEnabled,sourceTime} from './engine.js?v=smi-40d039b726';
+import {transitionState} from './transitions.js?v=smi-40d039b726';
+import {animatedCue,animationClock} from './keyframes.js?v=smi-40d039b726';
+import {sequenceProjectAt,sequenceMix,sequencePartProject,colorPixels} from './sequence-context.js?v=smi-40d039b726';
 
 export function createLedEngine(fixture,positions){
   const tree={id:'suit',name:'Jacket',type:'group',pixelStart:0,pixelCount:fixture.totalLeds,children:fixture.zones.map(z=>({id:z.name,name:z.name,type:'group',compact:true,pixelStart:z.start,pixelCount:z.count,children:[]}))};
