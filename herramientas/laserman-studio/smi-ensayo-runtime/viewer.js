@@ -11,7 +11,7 @@ async function json(url){
   return response.json();
 }
 try{
-  const [saved,fixture]=await Promise.all([json('smi-ensayo-runtime/show.json?v=smi-40d039b726'),json('assets/jacket-patch.json')]);
+  const [saved,fixture]=await Promise.all([json('smi-ensayo-runtime/show.json?v=smi-ada048dcab'),json('assets/jacket-patch.json')]);
   const project=validateProject(saved),referenceDuration=Number(saved.reference?.duration)||project.duration;
   const fps=Number(saved.reference?.fps)||30;
   let warning='',lastSync=-Infinity,stage=null,led=null,suits=[],lastTime=-1,lastDraw=-Infinity,buffers=[];
